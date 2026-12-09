@@ -20,6 +20,7 @@ import { ThemeLangControls } from "@/components/layout/theme-lang-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { VerifiedBadge } from "@/components/ui/verified-badge";
 import type { Profile } from "@/types/database";
 
 export default function ProfilePage() {
@@ -230,10 +231,13 @@ export default function ProfilePage() {
                       />
                     </label>
                   </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-base truncate">
-                      {fullName || "CougarX User"}
-                    </p>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-bold text-base truncate">
+                        {fullName || "CougarX User"}
+                      </p>
+                      <VerifiedBadge profile={profile} showLabel />
+                    </div>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate" dir="ltr">
                       {profile?.email}
                     </p>

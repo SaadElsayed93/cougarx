@@ -22,11 +22,18 @@ export interface CategoryFieldDefinition {
   order: number;
 }
 
+export type VerificationTier = "owner" | "verified" | "pro" | null;
+
 export interface Profile {
   id: string;
   email: string;
   full_name: string | null;
   avatar_url: string | null;
+  is_owner?: boolean;
+  is_verified?: boolean;
+  can_manage_verification?: boolean;
+  verification_tier?: VerificationTier;
+  verified_at?: string | null;
   created_at: string;
   updated_at: string;
 }

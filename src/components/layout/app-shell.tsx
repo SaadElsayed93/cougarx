@@ -17,12 +17,14 @@ import {
   X,
   LogOut,
   UserCircle2,
+  Crown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/language-provider";
 import { ThemeLangControls } from "./theme-lang-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { VerifiedBadge } from "@/components/ui/verified-badge";
 import type { Group, GroupRole, Profile } from "@/types/database";
 
 export type WorkspaceTab =
@@ -281,7 +283,18 @@ export function AppShell({
       </div>
 
       {/* Footer User Profile */}
-      <div className="p-3 border-t border-zinc-200 dark:border-zinc-800/80 shrink-0">
+      <div className="p-3 border-t border-zinc-200 dark:border-zinc-800/80 shrink-0 space-y-2">
+        {(profile?.is_owner || profile?.can_manage_verification) && (
+          <Link
+            href="/admin/verification"
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 hover:bg-amber-500/20 transition-colors"
+          >
+            <Crown className="h-4 w-4 shrink-0" />
+            <span className="truncate">
+              {dir === "rtl" ? "إدارة التوثيق" : "Verification Panel"}
+            </span>
+          </Link>
+        )}
         <div className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-900/80 p-2.5 border border-zinc-200/70 dark:border-zinc-800">
           <Link
             href="/profile"
@@ -300,9 +313,12 @@ export function AppShell({
               </div>
             )}
             <div className="min-w-0">
-              <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
-                {profile?.full_name || "CougarX User"}
-              </p>
+              <div className="flex items-center gap-1">
+                <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                  {profile?.full_name || "CougarX User"}
+                </p>
+                <VerifiedBadge profile={profile} size="sm" />
+              </div>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                 {profile?.email || "—"}
               </p>
