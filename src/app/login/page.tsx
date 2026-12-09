@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/providers/language-provider";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
@@ -116,6 +117,8 @@ function LoginForm() {
           {t.auth.loginButton}
         </Button>
       </form>
+
+      <OAuthButtons nextUrl={nextUrl} />
 
       <p className="text-center text-sm text-zinc-500 dark:text-zinc-400">
         {t.auth.noAccount}{" "}
