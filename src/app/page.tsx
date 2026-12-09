@@ -36,9 +36,15 @@ export default function HomePage() {
       return;
     }
 
-    await supabase.rpc("ensure_user_setup");
+    const { error: setupError } = await supabase.rpc("ensure_user_setup");
+    if (setupError) {
+      console.error("ensure_user_setup error:", setupError);
+    }
 
-    const [{ data: profileData }, { data: memberships }] = await Promise.all([
+    const [
+      { data: profileData, error: profileError },
+      { data: memberships, error: membershipsError },
+    ] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", user.id).single(),
       supabase
         .from("group_members")
@@ -46,7 +52,30 @@ export default function HomePage() {
         .eq("user_id", user.id),
     ]);
 
-    if (profileData) setProfile(profileData);
+    if (profileError) {
+      console.error("profile load error:", profileError);
+      toast.error(profileError.message);
+    }
+    if (membershipsError) {
+      console.error("memberships load error:", membershipsError);
+    }
+
+    if (profileData) {
+      setProfile(profileData as Profile);
+    } else {
+      setProfile({
+        id: user.id,
+        email: user.email ?? "",
+        full_name:
+          (user.user_metadata?.full_name as string | undefined) ||
+          (user.user_metadata?.name as string | undefined) ||
+          user.email?.split("@")[0] ||
+          "CougarX User",
+        avatar_url: (user.user_metadata?.avatar_url as string | undefined) ?? null,
+        created_at: user.created_at,
+        updated_at: user.created_at,
+      });
+    }
 
     const rawMemberships = (memberships ?? []) as Array<{
       role: string;
