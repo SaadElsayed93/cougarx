@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Check,
   ClipboardCopy,
   Copy,
+  DollarSign,
   Edit3,
   Eye,
   EyeOff,
@@ -14,8 +15,12 @@ import {
   LayoutGrid,
   Loader2,
   Plus,
+  Search,
+  ShoppingBag,
   Table as TableIcon,
+  Tag,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -25,6 +30,7 @@ import { useLanguage } from "@/components/providers/language-provider";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input, Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
@@ -68,6 +74,15 @@ export function AccountsPanel({
   // Per-card password visibility & copy feedback
   const [revealedMap, setRevealedMap] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Search, Filters & Sort (Stage 8.1-8.2)
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [creatorFilter, setCreatorFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "title" | "profit">(
+    "newest"
+  );
 
   const loadData = useCallback(async () => {
     const supabase = createClient();
@@ -114,6 +129,114 @@ export function AccountsPanel({
   );
 
   const canModify = (acc: Account) => isAdmin || acc.created_by === userId;
+
+  // Unique creators for filter dropdown
+  const creators = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const acc of accounts) {
+      if (acc.creator?.id) {
+        map.set(acc.creator.id, acc.creator.full_name || acc.creator.email);
+      }
+    }
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  }, [accounts]);
+
+  // Filtered & Sorted Accounts
+  const filteredAccounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = accounts.filter((acc) => {
+      if (categoryFilter !== "all" && acc.category_id !== categoryFilter) {
+        return false;
+      }
+      if (canViewSales && statusFilter !== "all" && acc.status_id !== statusFilter) {
+        return false;
+      }
+      if (creatorFilter !== "all" && acc.created_by !== creatorFilter) {
+        return false;
+      }
+      if (!q) return true;
+
+      if (acc.title.toLowerCase().includes(q)) return true;
+      if ((acc.notes ?? "").toLowerCase().includes(q)) return true;
+      if ((acc.category?.name ?? "").toLowerCase().includes(q)) return true;
+      if ((acc.creator?.full_name ?? "").toLowerCase().includes(q)) return true;
+      if (canViewSales) {
+        if ((acc.buyer_info ?? "").toLowerCase().includes(q)) return true;
+        if ((acc.sale_platform ?? "").toLowerCase().includes(q)) return true;
+      }
+      // Search inside ALL dynamic custom field values
+      for (const val of Object.values(acc.field_values ?? {})) {
+        if (val !== null && val !== undefined && String(val).toLowerCase().includes(q)) {
+          return true;
+        }
+      }
+      return false;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "oldest") return a.created_at.localeCompare(b.created_at);
+      if (sortBy === "title") return a.title.localeCompare(b.title);
+      if (sortBy === "profit" && canViewSales) {
+        const pa =
+          a.purchase_price !== null && a.selling_price !== null
+            ? Number(a.selling_price) - Number(a.purchase_price)
+            : -Infinity;
+        const pb =
+          b.purchase_price !== null && b.selling_price !== null
+            ? Number(b.selling_price) - Number(b.purchase_price)
+            : -Infinity;
+        return pb - pa;
+      }
+      return b.created_at.localeCompare(a.created_at);
+    });
+  }, [
+    accounts,
+    searchQuery,
+    categoryFilter,
+    statusFilter,
+    creatorFilter,
+    sortBy,
+    canViewSales,
+  ]);
+
+  // Workspace KPI Stats (Stage 8.3)
+  const stats = useMemo(() => {
+    let listed = 0;
+    let sold = 0;
+    let totalProfit = 0;
+    let primaryCurrency = "USD";
+
+    for (const acc of filteredAccounts) {
+      const en = (acc.status?.name_en ?? "").toLowerCase();
+      const ar = acc.status?.name_ar ?? "";
+      if (en.includes("listed") || ar.includes("معروض")) listed++;
+      if (en.includes("sold") || ar.includes("اتباع")) sold++;
+      if (acc.purchase_price !== null && acc.selling_price !== null) {
+        totalProfit += Number(acc.selling_price) - Number(acc.purchase_price);
+        if (acc.currency) primaryCurrency = acc.currency;
+      }
+    }
+    return {
+      total: filteredAccounts.length,
+      listed,
+      sold,
+      totalProfit,
+      primaryCurrency,
+    };
+  }, [filteredAccounts]);
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    categoryFilter !== "all" ||
+    (canViewSales && statusFilter !== "all") ||
+    creatorFilter !== "all";
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setCategoryFilter("all");
+    setStatusFilter("all");
+    setCreatorFilter("all");
+  };
 
   const handleQuickStatusChange = async (
     account: Account,
@@ -219,13 +342,108 @@ export function AccountsPanel({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* KPI Stats Cards (Stage 8.3) */}
+      <div
+        className={`grid grid-cols-2 ${canViewSales ? "lg:grid-cols-4" : "lg:grid-cols-2"} gap-3`}
+      >
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-indigo-500/12 text-indigo-500 flex items-center justify-center shrink-0">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold text-zinc-500">
+                {t.accounts.statsTotal}
+              </p>
+              <p className="text-xl font-extrabold">{stats.total}</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {!canViewSales && (
+          <Card>
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-purple-500/12 text-purple-500 flex items-center justify-center shrink-0">
+                <FolderKanban className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-zinc-500">
+                  {t.categories.title}
+                </p>
+                <p className="text-xl font-extrabold">{categories.length}</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {canViewSales && (
+          <>
+            <Card>
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-purple-500/12 text-purple-500 flex items-center justify-center shrink-0">
+                  <Tag className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-zinc-500">
+                    {t.accounts.statsListed}
+                  </p>
+                  <p className="text-xl font-extrabold">{stats.listed}</p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-emerald-500/12 text-emerald-500 flex items-center justify-center shrink-0">
+                  <ShoppingBag className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-zinc-500">
+                    {t.accounts.statsSold}
+                  </p>
+                  <p className="text-xl font-extrabold">{stats.sold}</p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-amber-500/12 text-amber-500 flex items-center justify-center shrink-0">
+                  <DollarSign className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-zinc-500">
+                    {t.accounts.statsProfit}
+                  </p>
+                  <p
+                    className={`text-lg font-extrabold truncate font-mono ${
+                      stats.totalProfit >= 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-500"
+                    }`}
+                    dir="ltr"
+                  >
+                    {stats.totalProfit >= 0 ? "+" : ""}
+                    {formatCurrency(stats.totalProfit, stats.primaryCurrency)}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
+      </div>
+
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-indigo-500" />
-            {t.accounts.title} ({accounts.length})
+            {t.accounts.title}{" "}
+            <span className="text-sm font-semibold text-zinc-400">
+              ({filteredAccounts.length}
+              {hasActiveFilters ? ` / ${accounts.length}` : ""})
+            </span>
           </h2>
         </div>
 
@@ -269,28 +487,146 @@ export function AccountsPanel({
         </div>
       </div>
 
+      {/* Search & Filter Bar (Stage 8.1-8.2) */}
+      <div className="flex flex-col md:flex-row gap-2.5">
+        <div className="relative flex-1">
+          <Search className="h-4 w-4 text-zinc-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              locale === "ar"
+                ? "ابحث باسم الأكونت، اليوزر، الإيميل، أو أي حقل..."
+                : "Search by title, username, email, or any field..."
+            }
+            className="ps-10 h-10 text-xs sm:text-sm"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="h-10 py-1 text-xs w-36"
+          >
+            <option value="all">
+              {t.accounts.category}: {t.common.all}
+            </option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </Select>
+
+          {canViewSales && (
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-10 py-1 text-xs w-36"
+            >
+              <option value="all">
+                {t.accounts.status}: {t.common.all}
+              </option>
+              {statuses.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {locale === "ar" ? st.name_ar : st.name_en}
+                </option>
+              ))}
+            </Select>
+          )}
+
+          {creators.length > 1 && (
+            <Select
+              value={creatorFilter}
+              onChange={(e) => setCreatorFilter(e.target.value)}
+              className="h-10 py-1 text-xs w-36"
+            >
+              <option value="all">
+                {t.accounts.addedBy}: {t.common.all}
+              </option>
+              {creators.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          )}
+
+          <Select
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(
+                e.target.value as "newest" | "oldest" | "title" | "profit"
+              )
+            }
+            className="h-10 py-1 text-xs w-36"
+          >
+            <option value="newest">
+              {locale === "ar" ? "الأحدث أولاً" : "Newest first"}
+            </option>
+            <option value="oldest">
+              {locale === "ar" ? "الأقدم أولاً" : "Oldest first"}
+            </option>
+            <option value="title">
+              {locale === "ar" ? "بالاسم (أ-ي)" : "Title (A-Z)"}
+            </option>
+            {canViewSales && (
+              <option value="profit">
+                {locale === "ar" ? "الأعلى ربحاً" : "Highest profit"}
+              </option>
+            )}
+          </Select>
+
+          {hasActiveFilters && (
+            <Button size="sm" variant="ghost" onClick={clearFilters}>
+              <X className="h-3.5 w-3.5" />
+              {locale === "ar" ? "مسح الفلاتر" : "Clear"}
+            </Button>
+          )}
+        </div>
+      </div>
+
       {/* Empty Accounts */}
-      {accounts.length === 0 ? (
+      {filteredAccounts.length === 0 ? (
         <EmptyState
           icon={<KeyRound className="h-7 w-7" />}
-          title={t.accounts.title}
-          description={t.accounts.noAccounts}
+          title={
+            hasActiveFilters
+              ? locale === "ar"
+                ? "مفيش نتائج مطابقة للبحث"
+                : "No matching accounts found"
+              : t.accounts.title
+          }
+          description={
+            hasActiveFilters
+              ? locale === "ar"
+                ? "جرّب تعديل كلمات البحث أو مسح الفلاتر."
+                : "Try adjusting your search query or clearing filters."
+              : t.accounts.noAccounts
+          }
           action={
-            <Button
-              onClick={() => {
-                setEditingAccount(null);
-                setFormOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-              {t.accounts.addAccount}
-            </Button>
+            hasActiveFilters ? (
+              <Button variant="outline" onClick={clearFilters}>
+                {locale === "ar" ? "مسح الفلاتر" : "Clear Filters"}
+              </Button>
+            ) : (
+              <Button
+                onClick={() => {
+                  setEditingAccount(null);
+                  setFormOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                {t.accounts.addAccount}
+              </Button>
+            )
           }
         />
       ) : viewMode === "grid" ? (
         /* GRID / CARDS VIEW */
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {accounts.map((acc) => {
+          {filteredAccounts.map((acc) => {
             const modifiable = canModify(acc);
             const previewFields = [...(acc.category?.fields_schema ?? [])]
               .sort((a, b) => a.order - b.order)
@@ -559,7 +895,7 @@ export function AccountsPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {accounts.map((acc) => {
+                {filteredAccounts.map((acc) => {
                   const modifiable = canModify(acc);
                   const profit =
                     acc.purchase_price !== null && acc.selling_price !== null
