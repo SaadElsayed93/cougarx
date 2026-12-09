@@ -2,28 +2,25 @@
 
 import React, { useEffect, useState, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Loader2,
-  Activity,
-  Trash2,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { AppShell, type WorkspaceTab } from "@/components/layout/app-shell";
 import { useLanguage } from "@/components/providers/language-provider";
-import { EmptyState } from "@/components/ui/empty-state";
 import { CreateGroupModal } from "@/components/workspaces/create-group-modal";
 import { MembersPanel } from "@/components/workspaces/members-panel";
 import { GroupSettingsPanel } from "@/components/workspaces/group-settings-panel";
 import { CategoriesPanel } from "@/components/categories/categories-panel";
 import { StatusesPanel } from "@/components/statuses/statuses-panel";
 import { AccountsPanel } from "@/components/accounts/accounts-panel";
+import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
+import { TrashPanel } from "@/components/trash/trash-panel";
 import type { Group, GroupRole, Profile } from "@/types/database";
 
 type WorkspaceItem = Group & { role: GroupRole };
 
 function WorkspaceDashboard() {
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const groupParam = searchParams.get("group");
@@ -220,27 +217,19 @@ function WorkspaceDashboard() {
         />
       )}
 
-      {activeTab === "activity" && (
-        <EmptyState
-          icon={<Activity className="h-7 w-7" />}
-          title={t.activity.title}
-          description={
-            locale === "ar"
-              ? "سجل النشاط للأدمن والمزامنة اللحظية هنبنيهم في Stage 7!"
-              : "Admin Activity Log & Live Sync are coming in Stage 7!"
-          }
+      {activeWorkspace && activeTab === "activity" && isAdmin && (
+        <ActivityLogPanel
+          key={activeWorkspace.id}
+          groupId={activeWorkspace.id}
         />
       )}
 
-      {activeTab === "trash" && (
-        <EmptyState
-          icon={<Trash2 className="h-7 w-7" />}
-          title={t.nav.trash}
-          description={
-            locale === "ar"
-              ? "سلة المحذوفات والاسترجاع هنبنيهم في Stage 7!"
-              : "Recycle Bin & Restore are coming in Stage 7!"
-          }
+      {activeWorkspace && activeTab === "trash" && profile && (
+        <TrashPanel
+          key={activeWorkspace.id}
+          groupId={activeWorkspace.id}
+          userId={profile.id}
+          isAdmin={isAdmin}
         />
       )}
 
