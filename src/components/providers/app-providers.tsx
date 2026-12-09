@@ -4,7 +4,7 @@ import React from "react";
 import { Toaster } from "sonner";
 import { ThemeProvider, useTheme } from "./theme-provider";
 import { LanguageProvider, useLanguage } from "./language-provider";
-import { PresenceTracker } from "./presence-tracker";
+import { PresenceProvider } from "./presence-tracker";
 
 function ThemedToaster() {
   const { theme } = useTheme();
@@ -24,9 +24,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
       <LanguageProvider>
-        <PresenceTracker />
-        {children}
-        <ThemedToaster />
+        <PresenceProvider>
+          {children}
+          <ThemedToaster />
+        </PresenceProvider>
       </LanguageProvider>
     </ThemeProvider>
   );

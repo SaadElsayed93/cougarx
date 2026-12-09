@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/providers/language-provider";
+import { usePresence } from "@/components/providers/presence-tracker";
 import { ThemeLangControls } from "@/components/layout/theme-lang-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -55,7 +56,7 @@ export default function OwnerDashboardPage() {
 
   const [me, setMe] = useState<Profile | null>(null);
   const [stats, setStats] = useState<OwnerStats | null>(null);
-  const [onlineCount, setOnlineCount] = useState<number>(1);
+  const { onlineCount } = usePresence();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -94,29 +95,6 @@ export default function OwnerDashboardPage() {
     };
     init();
   }, [router, loadStats]);
-
-  // Subscribe to Realtime Presence to see live online users count
-  useEffect(() => {
-    if (!me?.is_owner) return;
-    const supabase = createClient();
-    const channel = supabase.channel("cougarx:online");
-
-    const syncOnline = () => {
-      const state = channel.presenceState();
-      const count = Object.keys(state).length;
-      setOnlineCount(Math.max(1, count));
-    };
-
-    channel
-      .on("presence", { event: "sync" }, syncOnline)
-      .on("presence", { event: "join" }, syncOnline)
-      .on("presence", { event: "leave" }, syncOnline)
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [me?.is_owner]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
