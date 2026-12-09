@@ -201,6 +201,11 @@ function WorkspaceDashboard() {
         <AccountsPanel
           key={activeWorkspace.id}
           groupId={activeWorkspace.id}
+          workspaceName={
+            activeWorkspace.is_personal
+              ? "CougarX_Personal_Vault"
+              : activeWorkspace.name
+          }
           userId={profile.id}
           isAdmin={isAdmin}
           canViewSales={canViewSales}

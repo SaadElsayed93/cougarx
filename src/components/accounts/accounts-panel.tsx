@@ -6,9 +6,11 @@ import {
   ClipboardCopy,
   Copy,
   DollarSign,
+  Download,
   Edit3,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   FolderKanban,
   Image as ImageIcon,
   KeyRound,
@@ -25,6 +27,10 @@ import {
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspaceRealtime } from "@/hooks/use-workspace-realtime";
+import {
+  exportAccountsToExcel,
+  exportAccountsToJson,
+} from "@/lib/export-accounts";
 import { formatCurrency } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/language-provider";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,6 +49,7 @@ import type { Account, AccountStatus, Category } from "@/types/database";
 
 interface AccountsPanelProps {
   groupId: string;
+  workspaceName: string;
   userId: string;
   isAdmin: boolean;
   canViewSales: boolean;
@@ -51,6 +58,7 @@ interface AccountsPanelProps {
 
 export function AccountsPanel({
   groupId,
+  workspaceName,
   userId,
   isAdmin,
   canViewSales,
@@ -448,6 +456,51 @@ export function AccountsPanel({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {filteredAccounts.length > 0 && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  exportAccountsToJson(
+                    filteredAccounts,
+                    workspaceName,
+                    canViewSales,
+                    locale
+                  );
+                  toast.success(
+                    locale === "ar"
+                      ? "تم تنزيل ملف JSON!"
+                      : "JSON backup downloaded!"
+                  );
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                JSON
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  exportAccountsToExcel(
+                    filteredAccounts,
+                    workspaceName,
+                    canViewSales,
+                    locale
+                  );
+                  toast.success(
+                    locale === "ar"
+                      ? "تم تنزيل ملف Excel!"
+                      : "Excel file downloaded!"
+                  );
+                }}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-500" />
+                Excel
+              </Button>
+            </>
+          )}
+
           <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 p-1 bg-white dark:bg-zinc-900">
             <button
               type="button"
