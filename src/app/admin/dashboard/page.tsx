@@ -17,6 +17,9 @@ import {
   ShieldAlert,
   Users,
   Building2,
+  Database,
+  HardDrive,
+  Gauge,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -46,8 +49,30 @@ interface OwnerStats {
   total_visits: number;
   visits_today: number;
   unique_visitors_today: number;
+  db_size_bytes?: number;
+  storage_size_bytes?: number;
+  mau_30d?: number;
+  limits?: {
+    db_limit_bytes: number;
+    storage_limit_bytes: number;
+    mau_limit: number;
+    realtime_limit: number;
+  };
   tier_breakdown: Record<string, number>;
   daily_series: DailyPoint[];
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 MB";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+  return `${mb.toFixed(2)} MB`;
+}
+
+function getQuotaBarColor(pct: number): string {
+  if (pct >= 85) return "bg-rose-500";
+  if (pct >= 65) return "bg-amber-500";
+  return "bg-emerald-500";
 }
 
 export default function OwnerDashboardPage() {
@@ -366,6 +391,131 @@ export default function OwnerDashboardPage() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Server Capacity & Plan Limits */}
+            {stats && (
+              <Card>
+                <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Gauge className="h-4 w-4 text-indigo-500" />
+                    <h2 className="text-sm font-bold">
+                      {locale === "ar"
+                        ? "قدرة السيرفر والاستهلاك من الحدود المتاحة"
+                        : "Server Capacity & Quota Limits"}
+                    </h2>
+                  </div>
+                  <Badge variant="indigo">
+                    {locale === "ar" ? "خطة Supabase المجانية" : "Supabase Free Tier"}
+                  </Badge>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {(() => {
+                    const limits = stats.limits ?? {
+                      db_limit_bytes: 524288000,
+                      storage_limit_bytes: 1073741824,
+                      mau_limit: 50000,
+                      realtime_limit: 200,
+                    };
+                    const dbBytes = stats.db_size_bytes ?? 0;
+                    const storageBytes = stats.storage_size_bytes ?? 0;
+                    const mau = stats.mau_30d ?? stats.total_users ?? 0;
+
+                    const items = [
+                      {
+                        key: "db",
+                        icon: <Database className="h-4 w-4 text-indigo-500" />,
+                        label:
+                          locale === "ar"
+                            ? "مساحة قاعدة البيانات (Database)"
+                            : "Database Size",
+                        usedLabel: formatBytes(dbBytes),
+                        limitLabel: formatBytes(limits.db_limit_bytes),
+                        pct: Math.min(
+                          100,
+                          (dbBytes / Math.max(1, limits.db_limit_bytes)) * 100
+                        ),
+                      },
+                      {
+                        key: "storage",
+                        icon: <HardDrive className="h-4 w-4 text-purple-500" />,
+                        label:
+                          locale === "ar"
+                            ? "تخزين الصور والملفات (Storage)"
+                            : "File & Image Storage",
+                        usedLabel: formatBytes(storageBytes),
+                        limitLabel: formatBytes(limits.storage_limit_bytes),
+                        pct: Math.min(
+                          100,
+                          (storageBytes /
+                            Math.max(1, limits.storage_limit_bytes)) *
+                            100
+                        ),
+                      },
+                      {
+                        key: "mau",
+                        icon: <Users className="h-4 w-4 text-sky-500" />,
+                        label:
+                          locale === "ar"
+                            ? "المستخدمين النشطين شهرياً (MAU)"
+                            : "Monthly Active Users (MAU)",
+                        usedLabel: mau.toLocaleString(),
+                        limitLabel: limits.mau_limit.toLocaleString(),
+                        pct: Math.min(
+                          100,
+                          (mau / Math.max(1, limits.mau_limit)) * 100
+                        ),
+                      },
+                      {
+                        key: "realtime",
+                        icon: <Activity className="h-4 w-4 text-emerald-500" />,
+                        label:
+                          locale === "ar"
+                            ? "اتصالات اللايف المتزامنة (Realtime)"
+                            : "Concurrent Realtime Connections",
+                        usedLabel: onlineCount.toLocaleString(),
+                        limitLabel: limits.realtime_limit.toLocaleString(),
+                        pct: Math.min(
+                          100,
+                          (onlineCount / Math.max(1, limits.realtime_limit)) *
+                            100
+                        ),
+                      },
+                    ];
+
+                    return items.map((item) => (
+                      <div
+                        key={item.key}
+                        className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold flex items-center gap-2 text-zinc-800 dark:text-zinc-200">
+                            {item.icon}
+                            {item.label}
+                          </span>
+                          <span className="font-mono font-bold text-zinc-600 dark:text-zinc-300" dir="ltr">
+                            {item.usedLabel} / {item.limitLabel}
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${getQuotaBarColor(item.pct)}`}
+                            style={{ width: `${Math.max(item.pct, 1.5)}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                          <span>
+                            {locale === "ar" ? "نسبة الاستخدام" : "Used"}
+                          </span>
+                          <span className="font-mono font-semibold" dir="ltr">
+                            {item.pct.toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+                    ));
+                  })()}
+                </CardContent>
+              </Card>
+            )}
 
             {/* 7-Day Visits & Signups Chart + Verification Breakdown */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -1,5 +1,5 @@
 ﻿-- ============================================================================
--- CougarX Full Database Schema (Stages 1.1 - 3.7 Combined)
+-- CougarX Full Database Schema (Stages 1.1 - 4.5 + Owner Quotas Combined)
 -- Paste this entire file into Supabase Dashboard -> SQL Editor -> Run
 -- ============================================================================
 
@@ -1461,6 +1461,9 @@ declare
   v_total_visits bigint;
   v_visits_today bigint;
   v_unique_visitors_today bigint;
+  v_db_size_bytes bigint;
+  v_storage_size_bytes bigint;
+  v_mau_30d bigint;
   v_tier_breakdown jsonb;
   v_daily_series jsonb;
 begin
@@ -1487,6 +1490,19 @@ begin
   select count(distinct visitor_id) into v_unique_visitors_today
   from public.site_visits
   where created_at >= date_trunc('day', now());
+
+  -- Real server resource usage vs Supabase Free Tier limits
+  select pg_database_size(current_database()) into v_db_size_bytes;
+
+  select coalesce(sum((metadata ->> 'size')::bigint), 0)
+  into v_storage_size_bytes
+  from storage.objects
+  where bucket_id in ('cougarx-avatars', 'cougarx-screenshots');
+
+  select count(*)
+  into v_mau_30d
+  from auth.users
+  where coalesce(last_sign_in_at, created_at) >= now() - interval '30 days';
 
   select coalesce(jsonb_object_agg(tier_key, cnt), '{}'::jsonb)
   into v_tier_breakdown
@@ -1523,6 +1539,15 @@ begin
     'total_visits', v_total_visits,
     'visits_today', v_visits_today,
     'unique_visitors_today', v_unique_visitors_today,
+    'db_size_bytes', v_db_size_bytes,
+    'storage_size_bytes', v_storage_size_bytes,
+    'mau_30d', v_mau_30d,
+    'limits', jsonb_build_object(
+      'db_limit_bytes', 524288000,
+      'storage_limit_bytes', 1073741824,
+      'mau_limit', 50000,
+      'realtime_limit', 200
+    ),
     'tier_breakdown', v_tier_breakdown,
     'daily_series', v_daily_series
   );
