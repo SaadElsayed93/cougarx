@@ -1,136 +1,161 @@
 "use client";
 
-import React, { useState } from "react";
-import { KeyRound, FolderKanban, ShieldCheck, Sparkles } from "lucide-react";
+import React, { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { ShieldCheck, Lock, Users, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
 import { AppShell, type WorkspaceTab } from "@/components/layout/app-shell";
 import { useLanguage } from "@/components/providers/language-provider";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import type { Group, GroupRole, Profile } from "@/types/database";
 
-const demoProfile: Profile = {
-  id: "demo-user",
-  email: "saad@cougarx.app",
-  full_name: "Saad",
-  avatar_url: null,
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-};
-
-const demoWorkspaces: (Group & { role: GroupRole })[] = [
-  {
-    id: "personal-demo",
-    name: "Personal Vault",
-    description: null,
-    avatar_url: null,
-    is_personal: true,
-    owner_id: "demo-user",
-    invite_code: null,
-    invite_enabled: false,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    role: "admin",
-  },
-  {
-    id: "team-demo",
-    name: "Eldorado Team",
-    description: "Gaming accounts sales hub",
-    avatar_url: null,
-    is_personal: false,
-    owner_id: "demo-user",
-    invite_code: "demo123",
-    invite_enabled: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    role: "admin",
-  },
-];
+type WorkspaceItem = Group & { role: GroupRole };
 
 export default function HomePage() {
   const { t, locale } = useLanguage();
-  const [workspaceId, setWorkspaceId] = useState("personal-demo");
-  const [tab, setTab] = useState<WorkspaceTab>("accounts");
+  const router = useRouter();
+
+  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(
+    null
+  );
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("accounts");
+
+  const loadUserAndWorkspaces = useCallback(async () => {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+
+    await supabase.rpc("ensure_user_setup");
+
+    const [{ data: profileData }, { data: memberships }] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", user.id).single(),
+      supabase
+        .from("group_members")
+        .select("role, groups(*)")
+        .eq("user_id", user.id),
+    ]);
+
+    if (profileData) setProfile(profileData);
+
+    const rawMemberships = (memberships ?? []) as Array<{
+      role: string;
+      groups: Group | null;
+    }>;
+
+    const list: WorkspaceItem[] = rawMemberships
+      .map((m) => {
+        if (!m.groups) return null;
+        return { ...m.groups, role: m.role as GroupRole };
+      })
+      .filter((x): x is WorkspaceItem => x !== null)
+      .sort((a, b) => {
+        if (a.is_personal !== b.is_personal) return a.is_personal ? -1 : 1;
+        return a.created_at.localeCompare(b.created_at);
+      });
+
+    setWorkspaces(list);
+    setActiveWorkspaceId((prev) =>
+      prev && list.some((w) => w.id === prev) ? prev : list[0]?.id ?? null
+    );
+    setLoading(false);
+  }, [router]);
+
+  useEffect(() => {
+    loadUserAndWorkspaces();
+  }, [loadUserAndWorkspaces]);
+
+  const handleSignOut = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+          <p className="text-sm text-zinc-500">{t.common.loading}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
 
   return (
     <AppShell
-      profile={demoProfile}
-      workspaces={demoWorkspaces}
-      activeWorkspaceId={workspaceId}
-      activeTab={tab}
-      onSelectWorkspace={setWorkspaceId}
-      onSelectTab={setTab}
+      profile={profile}
+      workspaces={workspaces}
+      activeWorkspaceId={activeWorkspaceId}
+      activeTab={activeTab}
+      onSelectWorkspace={setActiveWorkspaceId}
+      onSelectTab={setActiveTab}
       onCreateGroup={() =>
         toast.info(
           locale === "ar"
-            ? "إنشاء الجروبات الحقيقي هيشتغل في Stage 4!"
-            : "Real group creation will be wired in Stage 4!"
+            ? "إنشاء وإدارة الجروبات هتتفعل في Stage 4!"
+            : "Group creation & management will be built in Stage 4!"
         )
       }
+      onSignOut={handleSignOut}
     >
-      <div className="space-y-6">
-        <Card>
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold">
-                  {locale === "ar"
-                    ? "مرحباً بك في CougarX — Stage 2 جاهزة!"
-                    : "Welcome to CougarX — Stage 2 Ready!"}
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {locale === "ar"
-                    ? "جرّب التبديل بين العربي والإنجليزي، والـ Dark/Light Mode، والتنقل في القائمة."
-                    : "Try switching Arabic/English, Dark/Light mode, and navigating the workspace shell."}
-                </p>
-              </div>
+      <Card>
+        <CardHeader className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+              <ShieldCheck className="h-5 w-5" />
             </div>
-            <Button
-              size="sm"
-              onClick={() => toast.success(t.common.copied)}
-            >
-              <Sparkles className="h-4 w-4" />
-              {t.common.copy}
-            </Button>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-500">
-                <KeyRound className="h-4 w-4 text-indigo-500" />
-                {t.accounts.statsTotal}
-              </div>
-              <div className="text-2xl font-extrabold">24</div>
-              <Badge hexColor="#3b82f6">
-                {locale === "ar" ? "شغالين عليه" : "In Progress"}
-              </Badge>
+            <div>
+              <h2 className="text-base font-bold">
+                {locale === "ar"
+                  ? `أهلاً بك يا ${profile?.full_name || "بطل"} في CougarX!`
+                  : `Welcome, ${profile?.full_name || "User"}, to CougarX!`}
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                {locale === "ar"
+                  ? "حسابك متوصل بنجاح بقاعدة البيانات ومساحتك الشخصية جاهزة."
+                  : "Your account is live on Supabase and your Personal Vault is ready."}
+              </p>
             </div>
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-500">
-                <FolderKanban className="h-4 w-4 text-purple-500" />
-                {t.accounts.statsListed}
-              </div>
-              <div className="text-2xl font-extrabold">11</div>
-              <Badge hexColor="#a855f7">
-                {locale === "ar" ? "معروض للبيع" : "Listed"}
-              </Badge>
+          </div>
+          <Badge variant="emerald">
+            {locale === "ar" ? "متصل لايف" : "Live"}
+          </Badge>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-500">
+              <Lock className="h-4 w-4 text-indigo-500" />
+              {locale === "ar" ? "المساحة النشطة" : "Active Workspace"}
             </div>
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-500">
-                <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                {t.accounts.statsSold}
-              </div>
-              <div className="text-2xl font-extrabold">9</div>
-              <Badge hexColor="#10b981">
-                {locale === "ar" ? "اتباع" : "Sold"}
-              </Badge>
+            <div className="text-lg font-bold">
+              {activeWorkspace?.is_personal
+                ? t.nav.personalVault
+                : activeWorkspace?.name ?? "—"}
             </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-500">
+              <Users className="h-4 w-4 text-violet-500" />
+              {locale === "ar" ? "إجمالي المساحات" : "Total Workspaces"}
+            </div>
+            <div className="text-lg font-bold">{workspaces.length}</div>
+          </div>
+        </CardContent>
+      </Card>
     </AppShell>
   );
 }
