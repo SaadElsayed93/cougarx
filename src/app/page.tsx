@@ -3,13 +3,7 @@
 import React, { useEffect, useState, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ShieldCheck,
-  Lock,
-  Users,
   Loader2,
-  FolderKanban,
-  KeyRound,
-  Tags,
   Activity,
   Trash2,
 } from "lucide-react";
@@ -17,14 +11,13 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { AppShell, type WorkspaceTab } from "@/components/layout/app-shell";
 import { useLanguage } from "@/components/providers/language-provider";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CreateGroupModal } from "@/components/workspaces/create-group-modal";
 import { MembersPanel } from "@/components/workspaces/members-panel";
 import { GroupSettingsPanel } from "@/components/workspaces/group-settings-panel";
 import { CategoriesPanel } from "@/components/categories/categories-panel";
 import { StatusesPanel } from "@/components/statuses/statuses-panel";
+import { AccountsPanel } from "@/components/accounts/accounts-panel";
 import type { Group, GroupRole, Profile } from "@/types/database";
 
 type WorkspaceItem = Group & { role: GroupRole };
@@ -199,53 +192,14 @@ function WorkspaceDashboard() {
         />
       )}
 
-      {activeTab === "accounts" && (
-        <Card>
-          <CardHeader className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
-                <KeyRound className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold">
-                  {activeWorkspace?.is_personal
-                    ? t.nav.personalVault
-                    : activeWorkspace?.name}
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {activeWorkspace?.description ||
-                    (locale === "ar"
-                      ? "المساحة جاهزة — سنبني الكاتجوري في Stage 5 والأكونتات في Stage 6."
-                      : "Workspace ready — Categories come in Stage 5 and Accounts Vault in Stage 6.")}
-                </p>
-              </div>
-            </div>
-            <Badge variant="emerald">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {locale === "ar" ? "متصل" : "Connected"}
-            </Badge>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-500">
-                <Lock className="h-4 w-4 text-indigo-500" />
-                {locale === "ar" ? "المساحة النشطة" : "Active Workspace"}
-              </div>
-              <div className="text-lg font-bold">
-                {activeWorkspace?.is_personal
-                  ? t.nav.personalVault
-                  : activeWorkspace?.name ?? "—"}
-              </div>
-            </div>
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-500">
-                <Users className="h-4 w-4 text-violet-500" />
-                {locale === "ar" ? "إجمالي المساحات" : "Total Workspaces"}
-              </div>
-              <div className="text-lg font-bold">{workspaces.length}</div>
-            </div>
-          </CardContent>
-        </Card>
+      {activeWorkspace && activeTab === "accounts" && profile && (
+        <AccountsPanel
+          key={activeWorkspace.id}
+          groupId={activeWorkspace.id}
+          userId={profile.id}
+          isAdmin={isAdmin}
+          onGoToCategories={() => setActiveTab("categories")}
+        />
       )}
 
       {activeWorkspace && activeTab === "categories" && profile && (
