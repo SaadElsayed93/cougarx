@@ -9,6 +9,7 @@ const PUBLIC_PATHS = [
   "/reset-password",
   "/auth/callback",
   "/privacy",
+  "/terms",
 ];
 
 function isPublicPath(pathname: string): boolean {
