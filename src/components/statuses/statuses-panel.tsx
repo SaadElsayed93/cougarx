@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { useWorkspaceRealtime } from "@/hooks/use-workspace-realtime";
 import { useLanguage } from "@/components/providers/language-provider";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -75,6 +76,8 @@ export function StatusesPanel({ groupId, isAdmin }: StatusesPanelProps) {
   useEffect(() => {
     loadStatuses();
   }, [loadStatuses]);
+
+  useWorkspaceRealtime(groupId, ["statuses"], loadStatuses);
 
   const openCreate = () => {
     setEditing(null);

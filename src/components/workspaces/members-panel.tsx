@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { useWorkspaceRealtime } from "@/hooks/use-workspace-realtime";
 import { useLanguage } from "@/components/providers/language-provider";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,8 @@ export function MembersPanel({
   useEffect(() => {
     loadMembers();
   }, [loadMembers]);
+
+  useWorkspaceRealtime(group.id, ["group_members"], loadMembers);
 
   const adminCount = members.filter((m) => m.role === "admin").length;
 

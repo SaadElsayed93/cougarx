@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { useWorkspaceRealtime } from "@/hooks/use-workspace-realtime";
 import { formatCurrency } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/language-provider";
 import { Card, CardContent } from "@/components/ui/card";
@@ -103,6 +104,12 @@ export function AccountsPanel({
     setLoading(true);
     loadData();
   }, [loadData]);
+
+  useWorkspaceRealtime(
+    groupId,
+    ["accounts", "account_images", "categories", "statuses"],
+    loadData
+  );
 
   const canModify = (acc: Account) => isAdmin || acc.created_by === userId;
 

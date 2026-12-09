@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { useWorkspaceRealtime } from "@/hooks/use-workspace-realtime";
 import { useLanguage } from "@/components/providers/language-provider";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,8 @@ export function CategoriesPanel({
   useEffect(() => {
     loadCategories();
   }, [loadCategories]);
+
+  useWorkspaceRealtime(groupId, ["categories"], loadCategories);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
