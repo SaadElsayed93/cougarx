@@ -95,7 +95,10 @@ export function CreateGroupModal({
       onCreated(finalGroup);
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Create failed");
+      const msg =
+        (err as { message?: string })?.message ||
+        (err instanceof Error ? err.message : "Create failed");
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

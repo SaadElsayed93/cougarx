@@ -1,5 +1,5 @@
 ﻿-- ============================================================================
--- CougarX Full Database Schema (Stages 1.1 - 4.5 + Owner Quotas Combined)
+-- CougarX Full Database Schema
 -- Paste this entire file into Supabase Dashboard -> SQL Editor -> Run
 -- ============================================================================
 
@@ -530,7 +530,7 @@ drop policy if exists "groups_select_members" on public.groups;
 create policy "groups_select_members"
   on public.groups for select
   to authenticated
-  using (public.is_group_member(id));
+  using (owner_id = auth.uid() or public.is_group_member(id));
 
 drop policy if exists "groups_insert_non_personal" on public.groups;
 create policy "groups_insert_non_personal"
@@ -1555,4 +1555,15 @@ end;
 $$;
 
 grant execute on function public.get_owner_dashboard_stats() to authenticated;
+
+
+-- ============================================================================
+-- Fix: Allow group owner to read their newly inserted group during INSERT RETURNING
+-- ============================================================================
+
+drop policy if exists "groups_select_members" on public.groups;
+create policy "groups_select_members"
+  on public.groups for select
+  to authenticated
+  using (owner_id = auth.uid() or public.is_group_member(id));
 
