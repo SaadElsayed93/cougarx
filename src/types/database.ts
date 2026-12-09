@@ -63,6 +63,7 @@ export interface GroupMember {
   group_id: string;
   user_id: string;
   role: GroupRole;
+  can_view_sales?: boolean;
   joined_at: string;
   profile?: Profile;
 }

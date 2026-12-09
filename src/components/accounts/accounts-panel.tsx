@@ -39,6 +39,7 @@ interface AccountsPanelProps {
   groupId: string;
   userId: string;
   isAdmin: boolean;
+  canViewSales: boolean;
   onGoToCategories: () => void;
 }
 
@@ -46,6 +47,7 @@ export function AccountsPanel({
   groupId,
   userId,
   isAdmin,
+  canViewSales,
   onGoToCategories,
 }: AccountsPanelProps) {
   const { t, locale } = useLanguage();
@@ -338,44 +340,45 @@ export function AccountsPanel({
                       </div>
                     </button>
 
-                    {/* Quick Status Switcher or Badge */}
-                    {modifiable ? (
-                      <select
-                        value={acc.status_id ?? ""}
-                        onChange={(e) =>
-                          handleQuickStatusChange(acc, e.target.value)
-                        }
-                        style={
-                          acc.status?.color
-                            ? {
-                                backgroundColor: `${acc.status.color}20`,
-                                color: acc.status.color,
-                                borderColor: `${acc.status.color}4d`,
-                              }
-                            : undefined
-                        }
-                        className="rounded-full border px-2.5 py-0.5 text-[11px] font-bold cursor-pointer focus:outline-none max-w-[125px] truncate bg-zinc-100 dark:bg-zinc-800"
-                      >
-                        <option value="">—</option>
-                        {statuses.map((st) => (
-                          <option
-                            key={st.id}
-                            value={st.id}
-                            className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100"
-                          >
-                            {locale === "ar" ? st.name_ar : st.name_en}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      acc.status && (
-                        <Badge hexColor={acc.status.color}>
-                          {locale === "ar"
-                            ? acc.status.name_ar
-                            : acc.status.name_en}
-                        </Badge>
-                      )
-                    )}
+                    {/* Quick Status Switcher or Badge (only if canViewSales) */}
+                    {canViewSales &&
+                      (modifiable ? (
+                        <select
+                          value={acc.status_id ?? ""}
+                          onChange={(e) =>
+                            handleQuickStatusChange(acc, e.target.value)
+                          }
+                          style={
+                            acc.status?.color
+                              ? {
+                                  backgroundColor: `${acc.status.color}20`,
+                                  color: acc.status.color,
+                                  borderColor: `${acc.status.color}4d`,
+                                }
+                              : undefined
+                          }
+                          className="rounded-full border px-2.5 py-0.5 text-[11px] font-bold cursor-pointer focus:outline-none max-w-[125px] truncate bg-zinc-100 dark:bg-zinc-800"
+                        >
+                          <option value="">—</option>
+                          {statuses.map((st) => (
+                            <option
+                              key={st.id}
+                              value={st.id}
+                              className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100"
+                            >
+                              {locale === "ar" ? st.name_ar : st.name_en}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        acc.status && (
+                          <Badge hexColor={acc.status.color}>
+                            {locale === "ar"
+                              ? acc.status.name_ar
+                              : acc.status.name_en}
+                          </Badge>
+                        )
+                      ))}
                   </div>
 
                   {/* Quick Field Preview Rows with 1-Click Copy */}
@@ -451,7 +454,8 @@ export function AccountsPanel({
                   </div>
 
                   {/* Badges Row (Screenshots, Profit) */}
-                  {(Boolean(acc.images?.length) || profit !== null) && (
+                  {(Boolean(acc.images?.length) ||
+                    (canViewSales && profit !== null)) && (
                     <div className="flex items-center gap-2 flex-wrap">
                       {acc.images && acc.images.length > 0 && (
                         <Badge variant="default" className="text-[11px]">
@@ -459,7 +463,7 @@ export function AccountsPanel({
                           {acc.images.length}
                         </Badge>
                       )}
-                      {profit !== null && (
+                      {canViewSales && profit !== null && (
                         <Badge
                           variant={profit >= 0 ? "emerald" : "rose"}
                           className="text-[11px]"
@@ -536,12 +540,16 @@ export function AccountsPanel({
                   <th className="text-start px-4 py-3 font-semibold">
                     {t.accounts.category}
                   </th>
-                  <th className="text-start px-4 py-3 font-semibold">
-                    {t.accounts.status}
-                  </th>
-                  <th className="text-start px-4 py-3 font-semibold">
-                    {t.accounts.profit}
-                  </th>
+                  {canViewSales && (
+                    <>
+                      <th className="text-start px-4 py-3 font-semibold">
+                        {t.accounts.status}
+                      </th>
+                      <th className="text-start px-4 py-3 font-semibold">
+                        {t.accounts.profit}
+                      </th>
+                    </>
+                  )}
                   <th className="text-start px-4 py-3 font-semibold">
                     {t.accounts.addedBy}
                   </th>
@@ -575,33 +583,37 @@ export function AccountsPanel({
                       <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300">
                         {acc.category?.name}
                       </td>
-                      <td className="px-4 py-3">
-                        {acc.status ? (
-                          <Badge hexColor={acc.status.color}>
-                            {locale === "ar"
-                              ? acc.status.name_ar
-                              : acc.status.name_en}
-                          </Badge>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs font-mono">
-                        {profit !== null ? (
-                          <span
-                            className={
-                              profit >= 0
-                                ? "text-emerald-600 dark:text-emerald-400 font-bold"
-                                : "text-rose-500 font-bold"
-                            }
-                          >
-                            {profit >= 0 ? "+" : ""}
-                            {formatCurrency(profit, acc.currency)}
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
+                      {canViewSales && (
+                        <>
+                          <td className="px-4 py-3">
+                            {acc.status ? (
+                              <Badge hexColor={acc.status.color}>
+                                {locale === "ar"
+                                  ? acc.status.name_ar
+                                  : acc.status.name_en}
+                              </Badge>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-xs font-mono">
+                            {profit !== null ? (
+                              <span
+                                className={
+                                  profit >= 0
+                                    ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                                    : "text-rose-500 font-bold"
+                                }
+                              >
+                                {profit >= 0 ? "+" : ""}
+                                {formatCurrency(profit, acc.currency)}
+                              </span>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                        </>
+                      )}
                       <td className="px-4 py-3 text-xs">
                         <span className="inline-flex items-center gap-1">
                           {acc.creator?.full_name || acc.creator?.email}
@@ -663,6 +675,7 @@ export function AccountsPanel({
         userId={userId}
         categories={categories}
         statuses={statuses}
+        canViewSales={canViewSales}
         editingAccount={editingAccount}
         onSaved={loadData}
       />
@@ -671,6 +684,7 @@ export function AccountsPanel({
         account={detailAccount}
         onClose={() => setDetailAccount(null)}
         canModify={detailAccount ? canModify(detailAccount) : false}
+        canViewSales={canViewSales}
         onEdit={(acc) => {
           setEditingAccount(acc);
           setFormOpen(true);

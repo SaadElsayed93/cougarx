@@ -44,6 +44,7 @@ interface AccountDetailModalProps {
   account: Account | null;
   onClose: () => void;
   canModify: boolean;
+  canViewSales: boolean;
   onEdit: (account: Account) => void;
   onTrash: (account: Account) => void;
 }
@@ -52,6 +53,7 @@ export function AccountDetailModal({
   account,
   onClose,
   canModify,
+  canViewSales,
   onEdit,
   onTrash,
 }: AccountDetailModalProps) {
@@ -143,7 +145,7 @@ export function AccountDetailModal({
                   <span>{account.category.name}</span>
                 </div>
               )}
-              {account.status && (
+              {canViewSales && account.status && (
                 <Badge hexColor={account.status.color}>
                   {locale === "ar"
                     ? account.status.name_ar
@@ -286,7 +288,7 @@ export function AccountDetailModal({
           </div>
 
           {/* Sales Info */}
-          {hasSales && (
+          {canViewSales && hasSales && (
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">

@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import {
   Copy,
+  DollarSign,
   Link2,
   RefreshCw,
   Shield,
@@ -201,6 +202,37 @@ export function MembersPanel({
     }
   };
 
+  const handleToggleSalesAccess = async (member: MemberWithProfile) => {
+    setBusyMemberId(member.id);
+    try {
+      const supabase = createClient();
+      const nextVal = !member.can_view_sales;
+      const { error } = await supabase
+        .from("group_members")
+        .update({ can_view_sales: nextVal })
+        .eq("id", member.id);
+      if (error) throw error;
+      toast.success(
+        nextVal
+          ? locale === "ar"
+            ? "تم منح صلاحية الحالات والأسعار"
+            : "Sales & Status access granted"
+          : locale === "ar"
+            ? "تم سحب صلاحية الحالات والأسعار"
+            : "Sales & Status access revoked"
+      );
+      await loadMembers();
+      if (member.user_id === currentUserId) onGroupUpdated();
+    } catch (err) {
+      const msg =
+        (err as { message?: string })?.message ||
+        (err instanceof Error ? err.message : "Update failed");
+      toast.error(msg);
+    } finally {
+      setBusyMemberId(null);
+    }
+  };
+
   const handleConfirmRemove = async () => {
     if (!removeTarget) return;
     if (removeTarget.role === "admin" && adminCount <= 1) {
@@ -393,6 +425,14 @@ export function MembersPanel({
                             ? t.nav.adminBadge
                             : t.nav.memberBadge}
                         </Badge>
+                        {member.role !== "admin" && member.can_view_sales && (
+                          <Badge variant="emerald">
+                            <DollarSign className="h-3 w-3" />
+                            {locale === "ar"
+                              ? "حالات وأسعار"
+                              : "Sales & Status"}
+                          </Badge>
+                        )}
                         {isMe && (
                           <span className="text-[11px] text-zinc-400">
                             ({locale === "ar" ? "أنت" : "You"})
@@ -406,7 +446,24 @@ export function MembersPanel({
                   </div>
 
                   {isAdmin && !isMe && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                      {member.role !== "admin" && (
+                        <Button
+                          size="sm"
+                          variant={member.can_view_sales ? "secondary" : "outline"}
+                          loading={busyMemberId === member.id}
+                          onClick={() => handleToggleSalesAccess(member)}
+                        >
+                          <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
+                          {member.can_view_sales
+                            ? locale === "ar"
+                              ? "إخفاء الحالات والأسعار"
+                              : "Revoke Sales/Status"
+                            : locale === "ar"
+                              ? "إظهار الحالات والأسعار"
+                              : "Allow Sales/Status"}
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"

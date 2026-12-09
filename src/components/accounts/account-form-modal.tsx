@@ -37,6 +37,7 @@ interface AccountFormModalProps {
   userId: string;
   categories: Category[];
   statuses: AccountStatus[];
+  canViewSales: boolean;
   editingAccount?: Account | null;
   onSaved: () => void;
 }
@@ -50,6 +51,7 @@ export function AccountFormModal({
   userId,
   categories,
   statuses,
+  canViewSales,
   editingAccount,
   onSaved,
 }: AccountFormModalProps) {
@@ -289,7 +291,9 @@ export function AccountFormModal({
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Core Info */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div
+          className={`grid grid-cols-1 ${canViewSales ? "sm:grid-cols-2" : ""} gap-4`}
+        >
           <div>
             <Label htmlFor="accCategory">{t.accounts.category}</Label>
             <Select
@@ -306,21 +310,23 @@ export function AccountFormModal({
             </Select>
           </div>
 
-          <div>
-            <Label htmlFor="accStatus">{t.accounts.status}</Label>
-            <Select
-              id="accStatus"
-              value={statusId}
-              onChange={(e) => setStatusId(e.target.value)}
-            >
-              <option value="">—</option>
-              {statuses.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {locale === "ar" ? st.name_ar : st.name_en}
-                </option>
-              ))}
-            </Select>
-          </div>
+          {canViewSales && (
+            <div>
+              <Label htmlFor="accStatus">{t.accounts.status}</Label>
+              <Select
+                id="accStatus"
+                value={statusId}
+                onChange={(e) => setStatusId(e.target.value)}
+              >
+                <option value="">—</option>
+                {statuses.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {locale === "ar" ? st.name_ar : st.name_en}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
         </div>
 
         <div>
@@ -593,8 +599,9 @@ export function AccountFormModal({
           )}
         </div>
 
-        {/* Optional Sales & Business Section */}
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+        {/* Optional Sales & Business Section (Only for authorized role) */}
+        {canViewSales && (
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
           <button
             type="button"
             onClick={() => setSalesOpen((v) => !v)}
@@ -689,7 +696,8 @@ export function AccountFormModal({
               </div>
             </div>
           )}
-        </div>
+          </div>
+        )}
 
         {/* Internal Notes */}
         <div>

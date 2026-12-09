@@ -39,7 +39,7 @@ export type WorkspaceTab =
 
 interface AppShellProps {
   profile: Profile | null;
-  workspaces: (Group & { role: GroupRole })[];
+  workspaces: (Group & { role: GroupRole; can_view_sales?: boolean })[];
   activeWorkspaceId: string | null;
   activeTab: WorkspaceTab;
   onSelectWorkspace?: (groupId: string) => void;
@@ -73,6 +73,9 @@ export function AppShell({
 
   const isAdmin = activeWorkspace?.role === "admin";
   const isPersonal = activeWorkspace?.is_personal ?? true;
+  const canViewSales = Boolean(
+    isPersonal || isAdmin || activeWorkspace?.can_view_sales
+  );
 
   const navItems: {
     id: WorkspaceTab;
@@ -96,7 +99,7 @@ export function AppShell({
       id: "statuses",
       label: t.nav.statuses,
       icon: <Tags className="h-4 w-4" />,
-      visible: true,
+      visible: canViewSales,
     },
     {
       id: "members",

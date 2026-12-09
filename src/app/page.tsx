@@ -17,7 +17,7 @@ import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { TrashPanel } from "@/components/trash/trash-panel";
 import type { Group, GroupRole, Profile } from "@/types/database";
 
-type WorkspaceItem = Group & { role: GroupRole };
+type WorkspaceItem = Group & { role: GroupRole; can_view_sales?: boolean };
 
 function WorkspaceDashboard() {
   const { t } = useLanguage();
@@ -58,7 +58,7 @@ function WorkspaceDashboard() {
         supabase.from("profiles").select("*").eq("id", user.id).single(),
         supabase
           .from("group_members")
-          .select("role, groups(*)")
+          .select("role, can_view_sales, groups(*)")
           .eq("user_id", user.id),
       ]);
 
@@ -90,13 +90,18 @@ function WorkspaceDashboard() {
 
       const rawMemberships = (memberships ?? []) as Array<{
         role: string;
+        can_view_sales?: boolean;
         groups: Group | null;
       }>;
 
       const list: WorkspaceItem[] = rawMemberships
         .map((m) => {
           if (!m.groups) return null;
-          return { ...m.groups, role: m.role as GroupRole };
+          return {
+            ...m.groups,
+            role: m.role as GroupRole,
+            can_view_sales: Boolean(m.can_view_sales),
+          };
         })
         .filter((x): x is WorkspaceItem => x !== null)
         .sort((a, b) => {
@@ -153,6 +158,9 @@ function WorkspaceDashboard() {
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
   const isAdmin = activeWorkspace?.role === "admin";
+  const canViewSales = Boolean(
+    activeWorkspace?.is_personal || isAdmin || activeWorkspace?.can_view_sales
+  );
 
   return (
     <AppShell
@@ -195,6 +203,7 @@ function WorkspaceDashboard() {
           groupId={activeWorkspace.id}
           userId={profile.id}
           isAdmin={isAdmin}
+          canViewSales={canViewSales}
           onGoToCategories={() => setActiveTab("categories")}
         />
       )}
@@ -209,7 +218,7 @@ function WorkspaceDashboard() {
         />
       )}
 
-      {activeWorkspace && activeTab === "statuses" && (
+      {activeWorkspace && activeTab === "statuses" && canViewSales && (
         <StatusesPanel
           key={activeWorkspace.id}
           groupId={activeWorkspace.id}
