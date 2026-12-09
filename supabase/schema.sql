@@ -1,5 +1,5 @@
 ﻿-- ============================================================================
--- CougarX Full Database Schema (Stages 1.1 - 3.6 Combined)
+-- CougarX Full Database Schema (Stages 1.1 - 3.6b Combined)
 -- Paste this entire file into Supabase Dashboard -> SQL Editor -> Run
 -- ============================================================================
 
@@ -1175,9 +1175,16 @@ alter table public.profiles
   add column if not exists is_owner boolean not null default false,
   add column if not exists is_verified boolean not null default false,
   add column if not exists can_manage_verification boolean not null default false,
-  add column if not exists verification_tier text check (verification_tier in ('owner', 'verified', 'pro')),
+  add column if not exists verification_tier text,
   add column if not exists verified_at timestamptz,
   add column if not exists verified_by uuid references public.profiles(id) on delete set null;
+
+alter table public.profiles
+  drop constraint if exists profiles_verification_tier_check;
+
+alter table public.profiles
+  add constraint profiles_verification_tier_check
+  check (verification_tier in ('owner', 'verified', 'pro', 'partner', 'vip', 'staff'));
 
 -- Prevent regular users from tampering with owner/verification columns via client UPDATE
 create or replace function public.protect_profile_privilege_columns()
@@ -1308,7 +1315,7 @@ begin
   v_clean_tier := case
     when not p_verified then null
     when v_target.is_owner then 'owner'
-    when p_tier in ('verified', 'pro') then p_tier
+    when p_tier in ('verified', 'pro', 'partner', 'vip', 'staff') then p_tier
     else 'verified'
   end;
 

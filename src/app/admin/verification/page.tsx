@@ -16,12 +16,12 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/providers/language-provider";
 import { ThemeLangControls } from "@/components/layout/theme-lang-controls";
-import { VerifiedBadge } from "@/components/ui/verified-badge";
+import { VerifiedBadge, VERIFICATION_TIERS } from "@/components/ui/verified-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import type { Profile } from "@/types/database";
+import type { Profile, VerificationTier } from "@/types/database";
 
 interface ManagedUser {
   id: string;
@@ -31,7 +31,7 @@ interface ManagedUser {
   is_owner: boolean;
   is_verified: boolean;
   can_manage_verification: boolean;
-  verification_tier: "owner" | "verified" | "pro" | null;
+  verification_tier: VerificationTier;
   verified_at: string | null;
   created_at: string;
 }
@@ -91,7 +91,7 @@ export default function VerificationAdminPage() {
   const toggleVerification = async (
     target: ManagedUser,
     nextVerified: boolean,
-    tier: "verified" | "pro" = "verified"
+    tier: Exclude<VerificationTier, "owner" | null> = "verified"
   ) => {
     setBusyId(target.id);
     try {
@@ -286,38 +286,32 @@ export default function VerificationAdminPage() {
 
                     {!u.is_owner && (
                       <div className="flex items-center gap-2 flex-wrap shrink-0">
-                        {u.is_verified ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            loading={busyId === u.id}
-                            onClick={() => toggleVerification(u, false)}
-                          >
-                            {locale === "ar" ? "إلغاء التوثيق" : "Unverify"}
-                          </Button>
-                        ) : (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              loading={busyId === u.id}
-                              onClick={() =>
-                                toggleVerification(u, true, "verified")
-                              }
-                            >
-                              <BadgeCheck className="h-3.5 w-3.5" />
-                              {locale === "ar" ? "توثيق" : "Verify"}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              loading={busyId === u.id}
-                              onClick={() => toggleVerification(u, true, "pro")}
-                            >
-                              PRO
-                            </Button>
-                          </>
-                        )}
+                        <Select
+                          className="h-8 py-1 px-2.5 text-xs w-36"
+                          value={u.is_verified ? (u.verification_tier ?? "verified") : ""}
+                          disabled={busyId === u.id}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (!val) {
+                              toggleVerification(u, false);
+                            } else {
+                              toggleVerification(
+                                u,
+                                true,
+                                val as Exclude<VerificationTier, "owner" | null>
+                              );
+                            }
+                          }}
+                        >
+                          <option value="">
+                            {locale === "ar" ? "بدون توثيق" : "Not Verified"}
+                          </option>
+                          {VERIFICATION_TIERS.map((tier) => (
+                            <option key={tier.value} value={tier.value}>
+                              {locale === "ar" ? tier.labelAr : tier.labelEn}
+                            </option>
+                          ))}
+                        </Select>
 
                         {me?.is_owner && (
                           <Button

@@ -22,7 +22,14 @@ export interface CategoryFieldDefinition {
   order: number;
 }
 
-export type VerificationTier = "owner" | "verified" | "pro" | null;
+export type VerificationTier =
+  | "owner"
+  | "verified"
+  | "pro"
+  | "partner"
+  | "vip"
+  | "staff"
+  | null;
 
 export interface Profile {
   id: string;
