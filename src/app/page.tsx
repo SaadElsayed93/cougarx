@@ -23,6 +23,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CreateGroupModal } from "@/components/workspaces/create-group-modal";
 import { MembersPanel } from "@/components/workspaces/members-panel";
 import { GroupSettingsPanel } from "@/components/workspaces/group-settings-panel";
+import { CategoriesPanel } from "@/components/categories/categories-panel";
+import { StatusesPanel } from "@/components/statuses/statuses-panel";
 import type { Group, GroupRole, Profile } from "@/types/database";
 
 type WorkspaceItem = Group & { role: GroupRole };
@@ -246,27 +248,21 @@ function WorkspaceDashboard() {
         </Card>
       )}
 
-      {activeTab === "categories" && (
-        <EmptyState
-          icon={<FolderKanban className="h-7 w-7" />}
-          title={t.categories.title}
-          description={
-            locale === "ar"
-              ? "مُنشئ الكاتجوري والحقول المخصصة واستيراد الكاتجوري هنبنيه في المرحلة الجاية (Stage 5)!"
-              : "Custom Categories, Fields Builder & Group Import are coming next in Stage 5!"
-          }
+      {activeWorkspace && activeTab === "categories" && profile && (
+        <CategoriesPanel
+          key={activeWorkspace.id}
+          groupId={activeWorkspace.id}
+          userId={profile.id}
+          isAdmin={isAdmin}
+          allWorkspaces={workspaces}
         />
       )}
 
-      {activeTab === "statuses" && (
-        <EmptyState
-          icon={<Tags className="h-7 w-7" />}
-          title={t.statuses.title}
-          description={
-            locale === "ar"
-              ? "إدارة حالات الأكونت والألوان هنبنيها في المرحلة الجاية (Stage 5)!"
-              : "Custom Account Statuses & Colors manager is coming next in Stage 5!"
-          }
+      {activeWorkspace && activeTab === "statuses" && (
+        <StatusesPanel
+          key={activeWorkspace.id}
+          groupId={activeWorkspace.id}
+          isAdmin={isAdmin}
         />
       )}
 
