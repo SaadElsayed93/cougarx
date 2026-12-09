@@ -18,6 +18,7 @@ import {
   LogOut,
   UserCircle2,
   Crown,
+  BarChart3,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/language-provider";
@@ -284,6 +285,17 @@ export function AppShell({
 
       {/* Footer User Profile */}
       <div className="p-3 border-t border-zinc-200 dark:border-zinc-800/80 shrink-0 space-y-2">
+        {profile?.is_owner && (
+          <Link
+            href="/admin/dashboard"
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 hover:bg-indigo-500/20 transition-colors"
+          >
+            <BarChart3 className="h-4 w-4 shrink-0" />
+            <span className="truncate">
+              {dir === "rtl" ? "لوحة صاحب السيرفر" : "Owner Dashboard"}
+            </span>
+          </Link>
+        )}
         {(profile?.is_owner || profile?.can_manage_verification) && (
           <Link
             href="/admin/verification"
