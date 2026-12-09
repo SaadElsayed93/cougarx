@@ -17,7 +17,7 @@ import { ActivityLogPanel } from "@/components/activity/activity-log-panel";
 import { TrashPanel } from "@/components/trash/trash-panel";
 import type { Group, GroupRole, Profile } from "@/types/database";
 
-type WorkspaceItem = Group & { role: GroupRole; can_view_sales?: boolean };
+type WorkspaceItem = Group & { role: GroupRole; can_view_sales: boolean };
 
 function WorkspaceDashboard() {
   const { t } = useLanguage();
