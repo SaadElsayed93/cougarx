@@ -1,8 +1,23 @@
-import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { ShieldCheck, Database, CheckCircle2, AlertCircle } from "lucide-react";
+import { isSupabaseConfigured, getSupabaseEnv } from "@/lib/supabase/config";
+import { ShieldCheck, Database, CheckCircle2, AlertCircle, Wifi } from "lucide-react";
 
-export default function HomePage() {
+async function checkSupabaseReachable(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const { url, anonKey } = getSupabaseEnv();
+    const res = await fetch(`${url}/auth/v1/settings`, {
+      headers: { apikey: anonKey },
+      cache: "no-store",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export default async function HomePage() {
   const configured = isSupabaseConfigured();
+  const reachable = configured ? await checkSupabaseReachable() : false;
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-zinc-950 text-zinc-100 p-6">
@@ -23,7 +38,7 @@ export default function HomePage() {
           <div className="flex items-center justify-between text-sm">
             <span className="flex items-center gap-2 text-zinc-300">
               <Database className="h-4 w-4 text-indigo-400" />
-              Supabase Connection
+              Supabase Environment
             </span>
             {configured ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/30">
@@ -37,11 +52,24 @@ export default function HomePage() {
               </span>
             )}
           </div>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            {configured
-              ? "Supabase environment variables are loaded and ready for Stage 1 (Database & RLS)."
-              : "Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local to connect your Supabase project."}
-          </p>
+
+          <div className="flex items-center justify-between text-sm">
+            <span className="flex items-center gap-2 text-zinc-300">
+              <Wifi className="h-4 w-4 text-indigo-400" />
+              Live API Connection
+            </span>
+            {reachable ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/30">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Connected
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-medium text-rose-400 border border-rose-500/30">
+                <AlertCircle className="h-3.5 w-3.5" />
+                Not Connected
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </main>
